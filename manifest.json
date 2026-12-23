@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Natural Reader",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Translate selected text into natural Simplified Chinese using nearby context and your own OpenRouter API key.",
   "permissions": [
     "contextMenus",
@@ -31,7 +31,7 @@
         "default": "Alt+Shift+T",
         "mac": "MacCtrl+Shift+T"
       },
-      "description": "Explain selected English in Chinese"
+      "description": "Translate selected text to Simplified Chinese"
     }
   },
   "minimum_chrome_version": "106",

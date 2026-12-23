@@ -25,10 +25,26 @@ async function check() {
     return page;
   }
   const visible = (page, id) => page.waitForSelector('#' + id, {visible: true});
+  const preview = async (page, name, selector) => {
+    if (!process.env.PREVIEW_DIR) return;
+    const target = selector ? await page.$(selector) : page;
+    await target.screenshot({path: path.join(process.env.PREVIEW_DIR, name + '.png')});
+  };
   try {
     browser = await start();
     let page = await popup();
     await visible(page, 'key');
+    await preview(page, 'setup', 'body');
+    if (process.env.STORE_SCREENSHOT) {
+      await page.setViewport({width: 1280, height: 800});
+      const style = await page.addStyleTag({content: `
+        html { display: grid; place-items: center; height: 100%; background: #dfefeb; }
+        body { background: white; border-radius: 16px; overflow: hidden;
+          box-shadow: 0 18px 56px #14383223; zoom: 1.5; }
+      `});
+      await page.screenshot({path: 'store/setup.png'});
+      await style.evaluate(node => node.remove());
+    }
     await page.type('#key', 'test-only');
     await page.click('#save');
     await visible(page, 'saved');
@@ -37,6 +53,11 @@ async function check() {
     page = await popup();
     await visible(page, 'saved');
     assert.equal(await page.$eval('#key', input => input.value), '');
+    await preview(page, 'ready', 'body');
+    assert.equal(await page.$eval('#manage', el => el.open), false);
+    await page.click('summary');
+    await page.click('#replace');
+    await page.click('#cancel');
     await page.click('#replace');
     await page.type('#key', 'replacement-only');
     await page.click('#save');
@@ -73,6 +94,7 @@ async function check() {
     assert.match(calls[0].body.messages[1].content, /We knew it was a long shot\.\n\nSURROUNDING CONTEXT.*\n.*festival/);
     assert.equal(await article.$eval('.nr-translation', el => el.textContent), '我们知道，成功的希望很渺茫。');
     await new Promise(resolve => setTimeout(resolve, 350));
+    await preview(article, 'translation');
     if (process.env.STORE_SCREENSHOT) await article.screenshot({path: 'store/translation.png'});
     await translate();
     assert.match(await article.$eval('.nr-error-text', el => el.textContent), /API Key/);
@@ -81,13 +103,68 @@ async function check() {
     assert.equal((await article.$$('#natural-reader-card')).length, 0);
     console.log('Passed selection, contextual translation, repeated injection, 401 and dismissal');
 
+    await article.setViewport({width: 320, height: 480});
+    const select = text => article.evaluate(value => {
+      const el = document.querySelector('span');
+      el.textContent = value;
+      window.getSelection().selectAllChildren(el);
+    }, text);
+    await select('Bottom line');
+    await article.evaluate(() => {
+      document.querySelector('span').style.cssText = 'position:fixed;right:18px;bottom:18px';
+    });
+    await worker.evaluate(() => {
+      globalThis.fetch = async () => Response.json({choices: [{message: {content: '最后一行'}}]});
+    });
+    await translate();
+    assert.ok(await article.$eval('#natural-reader-card', card =>
+      card.getBoundingClientRect().bottom < document.querySelector('span').getBoundingClientRect().top));
+    await article.evaluate(() => { document.querySelector('span').style.cssText = ''; });
+    await worker.evaluate(() => {
+      globalThis.fetch = () => { calls.push({}); throw Error(); };
+    });
+    await select('x'.repeat(501));
+    await translate();
+    assert.match(await article.$eval('.nr-error-text', el => el.textContent), /500/);
+    assert.equal(await worker.evaluate(() => calls.length), 2);
+    await select('x'.repeat(500));
+    await worker.evaluate(() => {
+      globalThis.fetch = () => new Promise(resolve => {
+        globalThis.finish = () => resolve(Response.json({choices: [{message: {content: '迟到的翻译'}}]}));
+      });
+    });
+    const pending = translate();
+    await article.waitForSelector('.nr-loading-card');
+    await article.click('.nr-close');
+    await worker.evaluate(() => finish());
+    await pending;
+    assert.equal((await article.$$('#natural-reader-card')).length, 0);
+    await select('Test');
+    await worker.evaluate(() => {
+      globalThis.fetch = async () => Response.json({choices: [{message: {content: '译文'.repeat(160)}}]});
+    });
+    await translate();
+    assert.ok(await article.$eval('.nr-translation', el => {
+      const card = el.parentElement;
+      const box = card.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight &&
+        card.scrollWidth <= card.clientWidth && card.scrollHeight > card.clientHeight;
+    }));
+    await article.mouse.click(2, 2);
+    assert.equal((await article.$$('#natural-reader-card')).length, 0);
+    console.log('Passed selection limit, late response dismissal and narrow layout');
     await page.bringToFront();
+    await page.click('summary');
+    await page.click('#remove');
+    await page.click('#keep');
     await page.click('#remove');
     await page.click('#delete');
     await visible(page, 'key');
     await page.reload();
     await visible(page, 'key');
     await article.bringToFront();
+    await select('Test again');
+    await worker.evaluate(() => { globalThis.fetch = () => { calls.push({}); throw Error(); }; });
     await translate();
     assert.match(await article.$eval('.nr-error-text', el => el.textContent), /保存/);
     assert.equal(await worker.evaluate(() => calls.length), 2);

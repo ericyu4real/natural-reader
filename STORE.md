@@ -21,7 +21,7 @@ You need your own OpenRouter API key. Usage charges may apply to your OpenRouter
 
 1. Open Natural Reader from the Chrome toolbar and save your OpenRouter key once per browser profile.
 2. Highlight text on a regular webpage.
-3. Right-click and choose “Explain in natural Chinese”, or press Alt+Shift+T (Control+Shift+T on Mac).
+3. Right-click and choose “Translate to Chinese”, or press Alt+Shift+T (Control+Shift+T on Mac).
 4. Read the translation in the corner of the page. Click outside the card to dismiss it.
 
 Natural Reader detects the source language automatically. For best results, select a short passage of up to 500 characters. Chrome restricts extensions on some pages, including the Chrome Web Store and browser settings.
@@ -54,7 +54,7 @@ Create a separate OpenRouter key with a small spending limit and enough credit f
 
 1. Open the extension popup, enter the supplied test key and save it. Reopen the popup to confirm the saved state.
 2. Visit https://example.com/ and select “Example Domain”.
-3. Right-click the selection and choose “Explain in natural Chinese”. A Chinese translation should appear on the page.
+3. Right-click the selection and choose “Translate to Chinese”. A Chinese translation should appear on the page.
 4. Click outside the card to dismiss it. Select another phrase and try the keyboard shortcut. If the shortcut is unassigned, configure it at chrome://extensions/shortcuts.
 5. Remove the saved key in the popup and reopen it to confirm that setup is requested again.
 

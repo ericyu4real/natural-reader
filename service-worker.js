@@ -31,7 +31,7 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "natural-reader-translate",
-      title: "Explain in natural Chinese",
+      title: "Translate to Chinese",
       contexts: ["selection"]
     });
   });
@@ -59,8 +59,9 @@ async function translateTabSelection(tabId, frameId = 0) {
     const send = (type, fields) => chrome.tabs.sendMessage(tabId, { type, requestId, ...fields }, { documentId });
     await send("SHOW_LOADING");
     try {
+      if (selection.tooLong) throw new Error("选中文字过长。请每次选择 500 个字符以内的内容。");
       if (!selection.text) throw new Error("请先选择要翻译的文字。");
-      const key = await getKey();
+      const key = await getKey().catch(() => { throw new Error("无法读取密钥，请重新打开扩展后重试。"); });
       if (!key) throw new Error("请点击 Natural Reader 扩展图标，保存你的 OpenRouter API Key。");
       const translation = await translateWithOpenRouter(selection, key);
       await send("SHOW_RESULT", { translation });
@@ -100,7 +101,10 @@ async function translateWithOpenRouter(selection, key) {
         }
       ]
     })
-  }).catch(() => { throw new Error("无法连接 OpenRouter，请稍后重试。"); });
+  }).catch(error => {
+    if (error.name === "TimeoutError") throw new Error("翻译超时，请稍后重试。");
+    throw new Error("无法连接 OpenRouter，请检查网络后重试。");
+  });
 
   if (!response.ok) {
     const errors = {
@@ -111,7 +115,9 @@ async function translateWithOpenRouter(selection, key) {
     throw new Error(errors[response.status] || `OpenRouter 请求失败 (${response.status})。`);
   }
   const data = await response.json().catch(() => null);
-  const message = data?.choices?.[0]?.message;
+  const choice = data?.choices?.[0];
+  if (choice?.finish_reason === "length") throw new Error("译文未完成，请缩短选中文字后重试。");
+  const message = choice?.message;
   const content = typeof message?.content === "string"
     ? message.content
     : Array.isArray(message?.content)

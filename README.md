@@ -6,10 +6,10 @@ A Manifest V3 Chrome extension that translates selected text into Simplified Chi
 
 1. Create a dedicated [OpenRouter API key](https://openrouter.ai/settings/keys). Set a spending limit. Translation requests can incur charges on your account.
 2. Open Natural Reader from Chrome's Extensions menu, paste the key and save it.
-3. Highlight a word or short passage on a regular webpage. Right-click and choose **Explain in natural Chinese**, or press **Alt+Shift+T** (**Control+Shift+T** on macOS).
-4. Click outside the translation card to dismiss it.
+3. Highlight a word or short passage on a regular webpage. Right-click and choose **Translate to Chinese**, or press **Alt+Shift+T** (**Control+Shift+T** on macOS).
+4. Click outside the card or press Escape to dismiss it. Select up to 500 characters per translation.
 
-The extension stores the key locally across browser restarts. Replace or remove it in the popup. Revoke a compromised key in OpenRouter. When you request a translation, OpenRouter and its model provider receive selected and nearby text. Read the [privacy policy](PRIVACY.md) before using it on sensitive pages.
+The extension stores the key locally across browser restarts. Open **Manage API key** in the popup to replace or remove it. Revoke a compromised key in OpenRouter. When you request a translation, OpenRouter and its model provider receive selected and nearby text. Read the [privacy policy](PRIVACY.md) before using it on sensitive pages.
 
 ## Local development
 

@@ -6,11 +6,14 @@ const panels = ["settings", "saved", "confirm"];
 function showPanel(active, focusId) {
   keyInput.value = "";
   statusLine.textContent = "";
+  statusLine.classList.remove("error");
+  byId("retry").hidden = true;
   for (const id of panels) byId(id).hidden = id !== active;
   if (focusId) byId(focusId).focus();
 }
 
 function showError(message) {
+  byId("retry").hidden = panels.some(id => !byId(id).hidden);
   statusLine.classList.add("error");
   statusLine.textContent = message;
 }
@@ -35,9 +38,10 @@ async function updateSettings(message) {
 
   byId("cancel").hidden = !response.configured;
   const saved = response.configured;
-  showPanel(saved ? "saved" : "settings", saved ? "replace" : "key");
-  statusLine.classList.remove("error");
-  if (message.type === "SAVE_KEY") statusLine.textContent = "Key saved on this device.";
+  byId("intro").hidden = saved;
+  byId("manage").open = false;
+  showPanel(saved ? "saved" : "settings", saved ? "guide" : "key");
+  if (message.type === "SAVE_KEY") statusLine.textContent = "Key saved.";
   if (message.type === "REMOVE_KEY") statusLine.textContent = "Key removed from this device.";
 }
 
@@ -52,6 +56,7 @@ byId("settings").addEventListener("submit", event => {
   updateSettings({ type: "SAVE_KEY", key });
 });
 
+byId("retry").onclick = () => updateSettings({ type: "GET_KEY_STATUS" });
 byId("replace").onclick = () => showPanel("settings", "key");
 byId("cancel").onclick = () => showPanel("saved", "replace");
 byId("remove").onclick = () => showPanel("confirm", "keep");

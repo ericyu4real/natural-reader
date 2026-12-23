@@ -8,45 +8,46 @@
 </head>
 <body>
   <header>
-    <img src="icons/48.png" alt="" width="42" height="42">
-    <div>
-      <h1>Natural Reader</h1>
-      <p>Translate into Simplified Chinese</p>
-    </div>
+    <img src="icons/48.png" alt="" width="36" height="36">
+    <h1>Natural Reader</h1>
   </header>
   <main>
     <form id="settings" hidden>
+      <p id="intro">Save a key once to translate selected text into Simplified Chinese.</p>
       <div class="row">
         <label for="key">OpenRouter API key</label>
         <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">Get a key <span aria-hidden="true">↗</span></a>
       </div>
       <input id="key" type="password" placeholder="Paste your key" required autocomplete="off" spellcheck="false" aria-describedby="disclosure">
-      <p id="disclosure">Your key is saved in this Chrome profile and sent to OpenRouter for authentication. Each translation sends your selection and nearby text to OpenRouter and its model provider. OpenRouter may charge your account.</p>
+      <p id="disclosure">Chrome saves your key locally. OpenRouter uses it to authenticate requests and may charge you. OpenRouter and its model provider receive selected and nearby text.</p>
       <div class="row">
         <button id="cancel" type="button" hidden>Cancel</button>
         <button id="save" class="primary" type="submit">Agree &amp; save key</button>
       </div>
     </form>
     <section id="saved" hidden>
-      <h2>OpenRouter API key saved</h2>
-      <div class="row">
-        <button id="replace">Replace key</button>
-        <button id="remove" class="danger">Remove key</button>
-      </div>
+      <h2 tabindex="-1" id="guide">Translate into Simplified Chinese</h2>
+      <p>Select text, right-click, and choose <strong>Translate to Chinese</strong>.</p>
+      <div id="shortcut" hidden>Keyboard shortcut <kbd></kbd></div>
+      <details id="manage">
+        <summary>Manage API key</summary>
+        <p>OpenRouter key saved in this Chrome profile.</p>
+        <div class="row">
+          <button id="replace">Replace key</button>
+          <button id="remove" class="danger">Remove key</button>
+        </div>
+      </details>
     </section>
     <section id="confirm" hidden>
       <h2>Remove this key from Chrome?</h2>
-      <p>You’ll need to enter a key again to translate. This won’t revoke your key on OpenRouter.</p>
+      <p>You’ll need a key to translate again. This won’t revoke the key on OpenRouter.</p>
       <div class="row">
-        <button id="keep">Keep key</button>
+        <button id="keep">Cancel</button>
         <button id="delete" class="danger">Remove key</button>
       </div>
     </section>
     <p role="status" id="status">Checking settings…</p>
+    <button id="retry" hidden>Try again</button>
   </main>
-  <footer>
-    <p>Select text on a page, then right-click and choose <strong>Explain in natural Chinese</strong>.</p>
-    <div id="shortcut" hidden>Keyboard shortcut <kbd></kbd></div>
-  </footer>
 </body>
 </html>
