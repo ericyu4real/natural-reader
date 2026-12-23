@@ -1,23 +1,36 @@
 # Natural Reader
 
-Local Manifest V3 Chrome extension that explains selected English in natural Simplified Chinese using OpenRouter.
+A Manifest V3 Chrome extension that translates selected text into Simplified Chinese. It uses nearby text to help interpret idioms and ambiguous words.
 
-## Run locally
+## Set up once per Chrome profile
 
-1. Open `chrome://extensions` in Chrome.
-2. Enable **Developer mode**.
-3. Copy `config.example.js` to `config.local.js` and paste your OpenRouter API key into the constant.
-4. Click **Load unpacked** and choose this folder.
-5. Select English text on a webpage.
-6. Right-click and choose **Explain in natural Chinese**, or press `Alt+Shift+T` (`MacCtrl+Shift+T` on macOS).
+1. Create a dedicated [OpenRouter API key](https://openrouter.ai/settings/keys). Set a spending limit. Translation requests can incur charges on your account.
+2. Open Natural Reader from Chrome's Extensions menu, paste the key and save it.
+3. Highlight a word or short passage on a regular webpage. Right-click and choose **Explain in natural Chinese**, or press **Alt+Shift+T** (**Control+Shift+T** on macOS).
+4. Click outside the translation card to dismiss it.
 
-After editing files, click **Reload** on the extension page and reload the webpage.
+The extension stores the key locally across browser restarts. Replace or remove it in the popup. Revoke a compromised key in OpenRouter. When you request a translation, OpenRouter and its model provider receive selected and nearby text. Read the [privacy policy](PRIVACY.md) before using it on sensitive pages.
 
-## Notes
+## Local development
 
-- The extension calls OpenRouter directly using its OpenAI-compatible chat-completions endpoint.
-- The API key stays in the ignored local file `config.local.js`; never commit or publish it.
-- Anyone who can inspect the loaded extension may be able to access the key, so use a dedicated key with appropriate limits.
-- The prompt sends the selected text plus nearby page context so idioms and ambiguous words are interpreted in context.
-- The source language is detected automatically; the output is always Simplified Chinese.
-- Chrome internal pages such as `chrome://extensions` cannot run content scripts.
+1. Open `chrome://extensions` and enable **Developer mode**.
+2. Click **Load unpacked** and choose the folder containing `manifest.json`.
+3. Follow the setup steps above. If upgrading from a local build that used `config.local.js`, save your key once through the popup. The extension no longer reads the file. Keep it out of release archives and version control.
+4. After changing the code, click **Reload** on the extension page and refresh the test page.
+
+Chrome blocks injection on internal pages and the Chrome Web Store. For shortcut conflicts, use `chrome://extensions/shortcuts`. If translation fails, check your key, OpenRouter balance and network connection.
+
+See [STORE.md](STORE.md) for listing copy, permission explanations, reviewer steps and the submission checklist.
+
+## Build and test
+
+Run `python3 scripts/package.py` to build the Chrome Web Store ZIP in `dist/`. The build includes only runtime files and icons. Never upload a ZIP of the whole project.
+
+The optional integration test requires Node.js 22.12+, Puppeteer 25, Chrome and unzip. For example, on macOS run these commands from the project directory.
+
+```sh
+npm install --prefix ./dist/test-tools --ignore-scripts puppeteer@25
+NODE_PATH="$PWD/dist/test-tools/node_modules" CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node tests/chrome.cjs
+```
+
+The test unpacks the ZIP, uses a temporary Chrome profile, restarts Chrome and simulates the API response. It calls the worker's translation handler directly. Before submitting, test both the menu and shortcut on a normal webpage with an active key.

@@ -1,1 +1,4 @@
 config.local.js
+
+dist/
+.DS_Store

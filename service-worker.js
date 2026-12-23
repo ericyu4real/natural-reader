@@ -1,9 +1,33 @@
-importScripts("config.local.js");
-
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MODEL = "google/gemini-3.8-flash";
+const storageReady = chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 
-function registerContextMenu() {
+async function getKey() {
+  await storageReady;
+  return (await chrome.storage.local.get("openRouterKey")).openRouterKey;
+}
+
+async function handleSettings({ type, key }) {
+  await storageReady;
+  if (type === "SAVE_KEY") {
+    if (typeof key !== "string" || !/^[!-~]{1,512}$/.test(key.trim())) {
+      return { ok: false, error: "Paste a valid OpenRouter key without spaces." };
+    }
+    await chrome.storage.local.set({ openRouterKey: key.trim() });
+  } else if (type === "REMOVE_KEY") {
+    await chrome.storage.local.remove("openRouterKey");
+  }
+  return { ok: true, configured: Boolean(await getKey()) };
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL("popup.html")) return;
+  if (!["GET_KEY_STATUS", "SAVE_KEY", "REMOVE_KEY"].includes(message?.type)) return;
+  handleSettings(message).then(respond, () => respond({ ok: false, error: "Chrome storage is unavailable. Please retry." }));
+  return true;
+});
+
+chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "natural-reader-translate",
@@ -11,57 +35,53 @@ function registerContextMenu() {
       contexts: ["selection"]
     });
   });
-}
-
-chrome.runtime.onInstalled.addListener(registerContextMenu);
-chrome.runtime.onStartup.addListener(registerContextMenu);
-registerContextMenu();
-
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId === "natural-reader-translate" && tab?.id) await translateTabSelection(tab.id);
 });
 
-chrome.commands.onCommand.addListener(async (command) => {
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === "natural-reader-translate" && tab?.id) translateTabSelection(tab.id, info.frameId);
+});
+
+chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command !== "translate-selection") return;
-  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (tab?.id) await translateTabSelection(tab.id);
+  const active = tab || (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+  if (active?.id) translateTabSelection(active.id);
 });
 
-async function translateTabSelection(tabId) {
+async function translateTabSelection(tabId, frameId = 0) {
   try {
-    const selection = await sendContentMessage(tabId, { type: "GET_SELECTION" }, true);
-    if (!selection?.text?.trim()) throw new Error("请先选择一个英文单词、短语或句子。");
-    await sendContentMessage(tabId, { type: "SHOW_LOADING" });
-    const result = await translateWithOpenRouter(selection);
-    await sendContentMessage(tabId, { type: "SHOW_RESULT", result });
-  } catch (error) {
-    console.error("Natural Reader failed", error);
-    try { await sendContentMessage(tabId, { type: "SHOW_ERROR", message: error.message || "翻译失败。" }, true); } catch (_) {}
+    const target = { tabId, frameIds: [frameId] };
+    const [{ documentId, result }] = await chrome.scripting.executeScript({ target, files: ["content.js"] });
+    const { selection, requestId, needsStyles } = result;
+    if (needsStyles) {
+      await chrome.scripting.insertCSS({ target: { tabId, documentIds: [documentId] }, files: ["content.css"] });
+    }
+    // Never deliver a translation to a different page after navigation.
+    const send = (type, fields) => chrome.tabs.sendMessage(tabId, { type, requestId, ...fields }, { documentId });
+    await send("SHOW_LOADING");
+    try {
+      if (!selection.text) throw new Error("请先选择要翻译的文字。");
+      const key = await getKey();
+      if (!key) throw new Error("请点击 Natural Reader 扩展图标，保存你的 OpenRouter API Key。");
+      const translation = await translateWithOpenRouter(selection, key);
+      await send("SHOW_RESULT", { translation });
+    } catch (error) {
+      await send("SHOW_ERROR", { message: error.message });
+    }
+  } catch {
+    // Chrome blocks scripting on protected pages and some embedded frames.
+    console.warn("Natural Reader could not access the selected page.");
   }
 }
 
-async function sendContentMessage(tabId, message, injectIfMissing = false) {
-  try {
-    return await chrome.tabs.sendMessage(tabId, message);
-  } catch (error) {
-    if (!injectIfMissing || !String(error?.message).includes("Receiving end does not exist")) throw error;
-    await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
-    await chrome.scripting.insertCSS({ target: { tabId }, files: ["content.css"] });
-    return await chrome.tabs.sendMessage(tabId, message);
-  }
-}
-
-async function translateWithOpenRouter(selection) {
-  if (!OPENROUTER_API_KEY || OPENROUTER_API_KEY === "PASTE_YOUR_OPENROUTER_KEY_HERE") {
-    throw new Error("请在 config.local.js 中填写 OpenRouter API Key。");
-  }
-
+async function translateWithOpenRouter(selection, key) {
   const response = await fetch(OPENROUTER_URL, {
     method: "POST",
+    redirect: "error",
+    credentials: "omit",
+    signal: AbortSignal.timeout(25000),
     headers: {
       "Content-Type": "application/json",
-      "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
-      "HTTP-Referer": "https://local.natural-reader",
+      "Authorization": `Bearer ${key}`,
       "X-OpenRouter-Title": "Natural Reader"
     },
     body: JSON.stringify({
@@ -80,19 +100,23 @@ async function translateWithOpenRouter(selection) {
         }
       ]
     })
-  });
+  }).catch(() => { throw new Error("无法连接 OpenRouter，请稍后重试。"); });
 
-  const data = await response.json();
-  if (!response.ok) throw new Error(data?.error?.message || `OpenRouter request failed (${response.status})`);
+  if (!response.ok) {
+    const errors = {
+      401: "API Key 无效，请点击扩展图标更换密钥。",
+      402: "OpenRouter 余额不足。",
+      429: "请求过于频繁，请稍后重试。"
+    };
+    throw new Error(errors[response.status] || `OpenRouter 请求失败 (${response.status})。`);
+  }
+  const data = await response.json().catch(() => null);
   const message = data?.choices?.[0]?.message;
   const content = typeof message?.content === "string"
     ? message.content
     : Array.isArray(message?.content)
       ? message.content.map((part) => typeof part === "string" ? part : part?.text || "").join("")
       : "";
-  if (!content.trim()) {
-    const reason = data?.choices?.[0]?.finish_reason || data?.choices?.[0]?.native_finish_reason || "unknown";
-    throw new Error(`模型返回了空结果（finish reason: ${reason}）。`);
-  }
-  return { natural_translation: content.trim() };
+  if (!content.trim()) throw new Error("模型未返回翻译，请重试。");
+  return content.trim();
 }

@@ -1,1 +1,52 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Natural Reader</title><link rel="stylesheet" href="popup.css"></head><body><h1>Natural Reader</h1><p>Local mode using <code>google/gemini-3.8-flash</code>.</p><p>Select English text, then right-click or press <kbd>Alt+Shift+T</kbd>.</p></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Natural Reader</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <header>
+    <img src="icons/48.png" alt="" width="42" height="42">
+    <div>
+      <h1>Natural Reader</h1>
+      <p>Translate into Simplified Chinese</p>
+    </div>
+  </header>
+  <main>
+    <form id="settings" hidden>
+      <div class="row">
+        <label for="key">OpenRouter API key</label>
+        <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">Get a key <span aria-hidden="true">↗</span></a>
+      </div>
+      <input id="key" type="password" placeholder="Paste your key" required autocomplete="off" spellcheck="false" aria-describedby="disclosure">
+      <p id="disclosure">Your key is saved in this Chrome profile and sent to OpenRouter for authentication. Each translation sends your selection and nearby text to OpenRouter and its model provider. OpenRouter may charge your account.</p>
+      <div class="row">
+        <button id="cancel" type="button" hidden>Cancel</button>
+        <button id="save" class="primary" type="submit">Agree &amp; save key</button>
+      </div>
+    </form>
+    <section id="saved" hidden>
+      <h2>OpenRouter API key saved</h2>
+      <div class="row">
+        <button id="replace">Replace key</button>
+        <button id="remove" class="danger">Remove key</button>
+      </div>
+    </section>
+    <section id="confirm" hidden>
+      <h2>Remove this key from Chrome?</h2>
+      <p>You’ll need to enter a key again to translate. This won’t revoke your key on OpenRouter.</p>
+      <div class="row">
+        <button id="keep">Keep key</button>
+        <button id="delete" class="danger">Remove key</button>
+      </div>
+    </section>
+    <p role="status" id="status">Checking settings…</p>
+  </main>
+  <footer>
+    <p>Select text on a page, then right-click and choose <strong>Explain in natural Chinese</strong>.</p>
+    <div id="shortcut" hidden>Keyboard shortcut <kbd></kbd></div>
+  </footer>
+</body>
+</html>
