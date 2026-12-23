@@ -1,4 +1,15 @@
+# Local credentials
 config.local.js
+.env
+.env.*
+!.env.example
 
+# Release builds and local test dependencies
 dist/
+natural-reader-*.zip
+node_modules/
+__pycache__/
+*.pyc
+
+# macOS
 .DS_Store

@@ -2,7 +2,7 @@
 
 ## Upload files
 
-- Extension package — [natural-reader-0.2.0.zip](dist/natural-reader-0.2.0.zip)
+- Run `python3 scripts/package.py` from the project root and upload the ZIP it creates in `dist/`. Build artifacts stay local.
 - Store icon — [128 × 128 PNG](icons/128.png)
 - Screenshots — [Translation](store/translation.png) and [Setup](store/setup.png), both 1280 × 800
 - Optional small promotional tile — [440 × 280 PNG](store/promo.png)
