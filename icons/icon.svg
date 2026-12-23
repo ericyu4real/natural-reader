@@ -1,15 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-16 -16 128 128">
-  <title>Natural Reader</title>
-  <!-- Store icon has a 16px transparent inset. For toolbar sizes export viewBox="0 0 96 96". -->
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <title>Natural Reader — folded bookmark</title>
   <defs>
-    <linearGradient id="teal" x1="0" y1="0" x2="0.8" y2="1">
-      <stop stop-color="#13877C"/>
-      <stop offset="0.6" stop-color="#086960"/>
-      <stop offset="1" stop-color="#05554E"/>
+    <linearGradient id="ink" x1=".1" y1="0" x2=".85" y2="1">
+      <stop stop-color="#223462"/><stop offset="1" stop-color="#071029"/>
+    </linearGradient>
+    <linearGradient id="page" x1=".08" y1=".07" x2=".92" y2=".95">
+      <stop stop-color="#fcfff1"/><stop offset=".5" stop-color="#99ffe6"/><stop offset="1" stop-color="#33e9dc"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1=".8" x2=".5" y2=".18">
+      <stop stop-color="#21ead6"/><stop offset="1" stop-color="#007c96"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="1" y1=".1" x2=".35" y2=".93">
+      <stop stop-color="#ffdb75"/><stop offset=".57" stop-color="#ff945f"/><stop offset="1" stop-color="#e34867"/>
     </linearGradient>
   </defs>
-  <rect width="96" height="96" rx="23" fill="url(#teal)"/>
-  <path fill="#FFF9E8" d="M18 33 Q18 30 21 30 Q36 30 45 38 V78 Q36 71 21 71 Q18 71 18 68Z"/>
-  <path fill="#D3F6E7" d="M78 33 Q78 30 75 30 Q60 30 51 38 V78 Q60 71 75 71 Q78 71 78 68Z"/>
-  <path fill="#FFD276" d="M46.5 11 Q48 7 49.5 11 Q52 20 61 22.5 Q65 24 61 25.5 Q52 28 49.5 37 Q48 41 46.5 37 Q44 28 35 25.5 Q31 24 35 22.5 Q44 20 46.5 11Z"/>
+  <rect width="100" height="100" rx="25" fill="url(#ink)"/>
+  <path fill="url(#fold)" d="M18 30Q18 24 24 21L39 15V72L18 83Z"/>
+  <path fill="url(#tail)" d="M61 28L82 17V70Q82 76 76 79L61 85Z"/>
+  <path fill="url(#page)" d="M18 30Q18 24 24 21L39 15L79 71Q82 74 82 70Q82 76 76 79L61 85L21 29Q18 26 18 30Z"/>
 </svg>
