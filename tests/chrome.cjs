@@ -45,7 +45,7 @@ async function check() {
       await page.screenshot({path: 'store/setup.png'});
       await style.evaluate(node => node.remove());
     }
-    await page.type('#key', 'test-only');
+    await page.type('#key', 'sk-or-v1-' + 'a'.repeat(64));
     await page.click('#save');
     await visible(page, 'saved');
     await browser.close();
@@ -55,11 +55,11 @@ async function check() {
     assert.equal(await page.$eval('#key', input => input.value), '');
     await preview(page, 'ready', 'body');
     assert.equal(await page.$eval('#manage', el => el.open), false);
-    await page.click('summary');
+    await page.click('#manage summary');
     await page.click('#replace');
     await page.click('#cancel');
     await page.click('#replace');
-    await page.type('#key', 'replacement-only');
+    await page.type('#key', 'sk-or-v1-' + 'b'.repeat(64));
     await page.click('#save');
     await visible(page, 'saved');
     console.log('Passed setup, full Chrome restart, and replacement');
@@ -90,7 +90,7 @@ async function check() {
     const calls = await worker.evaluate(() => calls);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url, 'https://openrouter.ai/api/v1/chat/completions');
-    assert.equal(calls[0].auth, 'Bearer replacement-only');
+    assert.equal(calls[0].auth, 'Bearer sk-or-v1-' + 'b'.repeat(64));
     assert.match(calls[0].body.messages[1].content, /We knew it was a long shot\.\n\nSURROUNDING CONTEXT.*\n.*festival/);
     assert.equal(await article.$eval('.nr-translation', el => el.textContent), '我们知道，成功的希望很渺茫。');
     await new Promise(resolve => setTimeout(resolve, 350));
@@ -154,7 +154,7 @@ async function check() {
     assert.equal((await article.$$('#natural-reader-card')).length, 0);
     console.log('Passed selection limit, late response dismissal and narrow layout');
     await page.bringToFront();
-    await page.click('summary');
+    await page.click('#manage summary');
     await page.click('#remove');
     await page.click('#keep');
     await page.click('#remove');
@@ -169,6 +169,71 @@ async function check() {
     assert.match(await article.$eval('.nr-error-text', el => el.textContent), /保存/);
     assert.equal(await worker.evaluate(() => calls.length), 2);
     console.log('Passed removal, reload and no request without key');
+    await page.bringToFront();
+    await page.evaluate(() => chrome.storage.local.set({openRouterKey: 'sk-proj-' + 'x'.repeat(64)}));
+    assert.equal(await worker.evaluate(() => getCredential()), null);
+    await page.evaluate(() => chrome.storage.local.set({openRouterKey: 'sk-or-v1-' + 'c'.repeat(64)}));
+    await page.reload();
+    await visible(page, 'saved');
+    assert.equal(await page.$eval('#provider', el => el.textContent), 'OpenRouter');
+    await page.click('#manage summary');
+    await page.click('#replace');
+    await page.type('#key', 'sk-unknown-key');
+    await page.click('#save');
+    await visible(page, 'status');
+    assert.match(await page.$eval('#status', el => el.textContent), /Unknown/);
+    const setInput = value => page.$eval('#key', (el, key) => {
+      el.value = key;
+      el.dispatchEvent(new Event('input'));
+    }, value);
+    const project = 'sk-proj-' + 'x'.repeat(64);
+    await setInput(project);
+    await page.evaluate(() => { chrome.permissions.request = async () => false; });
+    await page.click('#save');
+    await page.waitForFunction(() => document.querySelector('#status').textContent.includes('declined'));
+    assert.equal(await worker.evaluate(async () => (await getCredential()).provider), 'OpenRouter');
+    await worker.evaluate(() => {
+      chrome.permissions.contains = async () => true;
+      globalThis.fetch = async (url, options) => {
+        calls.push({url, body: JSON.parse(options.body), auth: options.headers.Authorization});
+        return Response.json({choices: [{message: {content: '成功'}}]});
+      };
+    });
+    for (const [provider, key, origin, model] of [
+      ['OpenAI', project, 'https://api.openai.com', 'gpt-5.4-mini'],
+      ['Gemini', 'AQ.' + 'y'.repeat(60), 'https://generativelanguage.googleapis.com', 'gemini-3.8-flash'],
+      ['Gemini', 'AIza' + 'z'.repeat(35), 'https://generativelanguage.googleapis.com', 'gemini-3.8-flash']
+    ]) {
+      await page.bringToFront();
+      if (key !== project) {
+        await page.click('#manage summary');
+        await page.click('#replace');
+      }
+      await setInput(key);
+      assert.equal(await page.$eval('#detected', el => el.textContent), provider + ' detected');
+      await page.evaluate(() => {
+        chrome.permissions.request = async ({origins}) => {
+          window.requested = origins;
+          return true;
+        };
+      });
+      await page.click('#save');
+      await visible(page, 'saved');
+      assert.deepEqual(await page.evaluate(() => window.requested), [origin + '/*']);
+      assert.equal(await page.$eval('#provider', el => el.textContent), provider);
+      assert.equal(await page.evaluate(async () => (await chrome.storage.local.get('openRouterKey')).openRouterKey), null);
+      await article.bringToFront();
+      await select('Try this');
+      const before = await worker.evaluate(() => calls.length);
+      await translate();
+      assert.equal(await worker.evaluate(() => calls.length), before + 1);
+      const last = await worker.evaluate(() => calls.at(-1));
+      assert.equal(new URL(last.url).origin, origin);
+      assert.equal(last.body.model, model);
+      assert.equal(last.auth, 'Bearer ' + key);
+      assert.equal(await article.$eval('.nr-translation', el => el.textContent), '成功');
+    }
+    console.log('Passed legacy key, unknown format, denied permission and provider routing (mock permissions and API)');
   } finally {
     await browser?.close();
     fs.rmSync(tmp, {recursive: true, force: true});

@@ -40,3 +40,5 @@ details { border-top: 1px solid #dbe6e3; margin-top: 18px; padding-top: 12px; }
 summary { cursor: pointer; font-weight: 550; }
 summary:hover { color: #086960; }
 details[open] summary { margin-bottom: 8px; }
+#detected { color: #086960; font-size: 13px; font-weight: 600; }
+#disclosure + .row { margin-top: 14px; }

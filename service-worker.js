@@ -1,23 +1,33 @@
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const MODEL = "google/gemini-3.8-flash";
+importScripts("providers.js");
 const storageReady = chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 
-async function getKey() {
+async function getCredential() {
   await storageReady;
-  return (await chrome.storage.local.get("openRouterKey")).openRouterKey;
+  const { credential, openRouterKey } = await chrome.storage.local.get(["credential", "openRouterKey"]);
+  // Older versions only supported OpenRouter. Never reclassify a legacy key.
+  if (!credential) {
+    return detectProvider(openRouterKey) === "OpenRouter"
+      ? { provider: "OpenRouter", key: openRouterKey }
+      : null;
+  }
+  if (!credential.provider || detectProvider(credential.key) !== credential.provider) return null;
+  return credential;
 }
 
 async function handleSettings({ type, key }) {
   await storageReady;
   if (type === "SAVE_KEY") {
-    if (typeof key !== "string" || !/^[!-~]{1,512}$/.test(key.trim())) {
-      return { ok: false, error: "Paste a valid OpenRouter key without spaces." };
+    const provider = detectProvider(key);
+    if (!provider) return { ok: false, error: "Unrecognized key. Check the provider and paste the full key." };
+    if (!await chrome.permissions.contains({ origins: [originFor(provider)] })) {
+      return { ok: false, error: "Allow access to the provider and try again." };
     }
-    await chrome.storage.local.set({ openRouterKey: key.trim() });
+    await chrome.storage.local.set({ credential: { provider, key }, openRouterKey: null });
   } else if (type === "REMOVE_KEY") {
-    await chrome.storage.local.remove("openRouterKey");
+    await chrome.storage.local.remove(["credential", "openRouterKey"]);
   }
-  return { ok: true, configured: Boolean(await getKey()) };
+  const saved = await getCredential();
+  return { ok: true, configured: Boolean(saved), provider: saved?.provider };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -61,9 +71,9 @@ async function translateTabSelection(tabId, frameId = 0) {
     try {
       if (selection.tooLong) throw new Error("选中文字过长。请每次选择 500 个字符以内的内容。");
       if (!selection.text) throw new Error("请先选择要翻译的文字。");
-      const key = await getKey().catch(() => { throw new Error("无法读取密钥，请重新打开扩展后重试。"); });
-      if (!key) throw new Error("请点击 Natural Reader 扩展图标，保存你的 OpenRouter API Key。");
-      const translation = await translateWithOpenRouter(selection, key);
+      const credential = await getCredential().catch(() => { throw new Error("无法读取密钥，请重新打开扩展后重试。"); });
+      if (!credential) throw new Error("请点击 Natural Reader 扩展图标，保存你的 API Key。");
+      const translation = await translateSelection(selection, credential);
       await send("SHOW_RESULT", { translation });
     } catch (error) {
       await send("SHOW_ERROR", { message: error.message });
@@ -74,8 +84,12 @@ async function translateTabSelection(tabId, frameId = 0) {
   }
 }
 
-async function translateWithOpenRouter(selection, key) {
-  const response = await fetch(OPENROUTER_URL, {
+async function translateSelection(selection, { key, provider }) {
+  const { url, model, options } = providers[provider];
+  if (!await chrome.permissions.contains({ origins: [originFor(provider)] })) {
+    throw new Error(`请在扩展中重新保存 ${provider} 密钥，并允许访问该服务。`);
+  }
+  const response = await fetch(url, {
     method: "POST",
     redirect: "error",
     credentials: "omit",
@@ -83,13 +97,11 @@ async function translateWithOpenRouter(selection, key) {
     headers: {
       "Content-Type": "application/json",
       "Authorization": `Bearer ${key}`,
-      "X-OpenRouter-Title": "Natural Reader"
+      ...(provider === "OpenRouter" ? { "X-OpenRouter-Title": "Natural Reader" } : {})
     },
     body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.1,
-      max_tokens: 512,
-      reasoning: { effort: "low" },
+      model,
+      ...options,
       messages: [
         {
           role: "system",
@@ -103,16 +115,19 @@ async function translateWithOpenRouter(selection, key) {
     })
   }).catch(error => {
     if (error.name === "TimeoutError") throw new Error("翻译超时，请稍后重试。");
-    throw new Error("无法连接 OpenRouter，请检查网络后重试。");
+    throw new Error(`无法连接 ${provider}，请检查网络后重试。`);
   });
 
   if (!response.ok) {
     const errors = {
       401: "API Key 无效，请点击扩展图标更换密钥。",
-      402: "OpenRouter 余额不足。",
-      429: "请求过于频繁，请稍后重试。"
+      400: `${provider} 拒绝请求，请检查密钥及模型权限。`,
+      402: `${provider} 余额不足。`,
+      403: `请检查 ${provider} 密钥的访问权限。`,
+      404: `${provider} 模型不可用，请检查账号权限。`,
+      429: "请求过于频繁或额度已用完，请检查用量或稍后重试。"
     };
-    throw new Error(errors[response.status] || `OpenRouter 请求失败 (${response.status})。`);
+    throw new Error(errors[response.status] || `${provider} 请求失败 (${response.status})。`);
   }
   const data = await response.json().catch(() => null);
   const choice = data?.choices?.[0];

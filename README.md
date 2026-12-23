@@ -4,12 +4,14 @@ A Manifest V3 Chrome extension that translates selected text into Simplified Chi
 
 ## Set up once per Chrome profile
 
-1. Create a dedicated [OpenRouter API key](https://openrouter.ai/settings/keys). Set a spending limit. Translation requests can incur charges on your account.
-2. Open Natural Reader from Chrome's Extensions menu, paste the key and save it.
+1. Create a dedicated [OpenRouter](https://openrouter.ai/settings/keys), [OpenAI project](https://platform.openai.com/api-keys) or [Gemini](https://aistudio.google.com/apikey) key. Set spending limits where available. Translation requests can incur charges on your account.
+2. Open Natural Reader from Chrome's Extensions menu, paste the key, check the detected provider and save. Allow access to the provider’s API if Chrome asks.
 3. Highlight a word or short passage on a regular webpage. Right-click and choose **Translate to Chinese**, or press **Alt+Shift+T** (**Control+Shift+T** on macOS).
 4. Click outside the card or press Escape to dismiss it. Select up to 500 characters per translation.
 
-The extension stores the key locally across browser restarts. Open **Manage API key** in the popup to replace or remove it. Revoke a compromised key in OpenRouter. When you request a translation, OpenRouter and its model provider receive selected and nearby text. Read the [privacy policy](PRIVACY.md) before using it on sensitive pages.
+The extension stores the key locally across browser restarts. Open **Manage API key** in the popup to replace or remove it. Revoke a compromised key with your provider. When you request a translation, your provider (and its upstream model provider for OpenRouter) receives selected and nearby text. Read the [privacy policy](PRIVACY.md) before using it on sensitive pages.
+
+Detection runs locally. The first translation verifies whether the key works. OpenRouter uses google/gemini-3.8-flash, Google uses gemini-3.8-flash and OpenAI uses gpt-5.4-mini. Unknown or ambiguous formats are rejected. Existing OpenRouter keys continue to use OpenRouter. Use only on trusted profiles.
 
 ## Local development
 
@@ -18,7 +20,7 @@ The extension stores the key locally across browser restarts. Open **Manage API 
 3. Follow the setup steps above. If upgrading from a local build that used `config.local.js`, save your key once through the popup. The extension no longer reads the file. Keep it out of release archives and version control.
 4. After changing the code, click **Reload** on the extension page and refresh the test page.
 
-Chrome blocks injection on internal pages and the Chrome Web Store. For shortcut conflicts, use `chrome://extensions/shortcuts`. If translation fails, check your key, OpenRouter balance and network connection.
+Chrome blocks injection on internal pages and the Chrome Web Store. For shortcut conflicts, use `chrome://extensions/shortcuts`. If translation fails, check your key, provider quota and network connection.
 
 See [STORE.md](STORE.md) for listing copy, permission explanations, reviewer steps and the submission checklist.
 

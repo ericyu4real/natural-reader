@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <title>Natural Reader</title>
   <link rel="stylesheet" href="popup.css">
+  <script src="providers.js" defer></script>
   <script src="popup.js" defer></script>
 </head>
 <body>
@@ -15,15 +16,23 @@
     <form id="settings" hidden>
       <p id="intro">Save a key once to translate selected text into Simplified Chinese.</p>
       <div class="row">
-        <label for="key">OpenRouter API key</label>
-        <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">Get a key <span aria-hidden="true">↗</span></a>
+        <label for="key">API key</label>
+        <span id="detected" role="status"></span>
       </div>
-      <input id="key" type="password" placeholder="Paste your key" required autocomplete="off" spellcheck="false" aria-describedby="disclosure">
-      <p id="disclosure">Chrome saves your key locally. OpenRouter uses it to authenticate requests and may charge you. OpenRouter and its model provider receive selected and nearby text.</p>
+      <input id="key" type="password" placeholder="OpenRouter, OpenAI or Gemini" required autocomplete="off" spellcheck="false" aria-describedby="disclosure">
+      <p id="disclosure">Chrome saves your key locally. <span id="recipient">Your provider</span> receives your key, selection and nearby text. <span id="routing">OpenRouter forwards text to its model provider. </span>Charges may apply.</p>
       <div class="row">
         <button id="cancel" type="button" hidden>Cancel</button>
         <button id="save" class="primary" type="submit">Agree &amp; save key</button>
       </div>
+      <details id="help">
+        <summary>Get an API key</summary>
+        <div class="row">
+          <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter ↗</a>
+          <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI ↗</a>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Gemini ↗</a>
+        </div>
+      </details>
     </form>
     <section id="saved" hidden>
       <h2 tabindex="-1" id="guide">Translate into Simplified Chinese</h2>
@@ -31,7 +40,7 @@
       <div id="shortcut" hidden>Keyboard shortcut <kbd></kbd></div>
       <details id="manage">
         <summary>Manage API key</summary>
-        <p>OpenRouter key saved in this Chrome profile.</p>
+        <p><span id="provider"></span> key saved in this Chrome profile.</p>
         <div class="row">
           <button id="replace">Replace key</button>
           <button id="remove" class="danger">Remove key</button>
@@ -40,7 +49,7 @@
     </section>
     <section id="confirm" hidden>
       <h2>Remove this key from Chrome?</h2>
-      <p>You’ll need a key to translate again. This won’t revoke the key on OpenRouter.</p>
+      <p>You’ll need a key to translate again. This won’t revoke the key with your provider.</p>
       <div class="row">
         <button id="keep">Cancel</button>
         <button id="delete" class="danger">Remove key</button>
